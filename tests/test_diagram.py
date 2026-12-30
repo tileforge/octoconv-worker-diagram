@@ -84,6 +84,16 @@ class DiagramTests(unittest.TestCase):
             ):
                 validate_source(fmt, source)
 
+    def test_fractional_viewport_uses_integral_pixel_scale(self):
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 838.1029 188.89516"><path d="M0 0L9 9"/></svg>'
+        raw, w, h = clean_svg(svg, "mmd", "white", 2)
+        self.assertEqual((w, h), (1678, 378))
+        root = ET.fromstring(raw)
+        self.assertEqual(
+            [float(v) for v in root.get("viewBox").split()][2:], [839, 189]
+        )
+        self.assertEqual(root[0].get("width"), "839")
+
     def test_svg_is_static_and_bounded(self):
         def clean(child):
             raw = (

@@ -221,7 +221,8 @@ def clean_svg(raw, source, background, scale):
     x, y, w, h = (float(t) for t in root.attrib["viewBox"].replace(",", " ").split())
     if not all(math.isfinite(v) for v in (x, y, w, h)) or min(w, h) <= 0:
         raise InvalidDiagram()
-    width, height = math.ceil(w * scale), math.ceil(h * scale)
+    # PNG scale is relative to the exported SVG's integral viewport.
+    width, height = math.ceil(w) * scale, math.ceil(h) * scale
     if max(width, height) > MAX_EDGE:
         raise OverflowError()
     count = 0
@@ -258,6 +259,11 @@ def clean_svg(raw, source, background, scale):
             for k, v in zip(("x", "y", "width", "height"), (x, y, w, h))
         ):
             root.remove(rect)
+    # Let the integral canvas span the entire image. With fractional
+    # Mermaid bounds, preserveAspectRatio would leave sub-pixel alpha
+    # strips along the borders of nominally opaque drawings.
+    w, h = math.ceil(w), math.ceil(h)
+    root.set("viewBox", f"{x} {y} {w} {h}")
     if background == "white":
         root.insert(
             0,
