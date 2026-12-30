@@ -1,0 +1,23 @@
+[tools]
+python = "3.12.10"
+uv = "0.14.0"
+ruff = "0.17.8"
+
+[tasks.build]
+run = "docker build -t octoconv-diagram:local ."
+
+[tasks.lint]
+run = "ruff check src tests"
+
+[tasks.test]
+run = "uv run --no-project --with-requirements requirements.txt --with jsonschema python -m unittest discover -s tests -v"
+env = { PYTHONPATH = "src" }
+
+[tasks.integration]
+depends = ["build"]
+run = """
+docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges \
+  --tmpfs /tmp:rw,nosuid,nodev,noexec,size=192m -e DIAGRAM_INTEGRATION=1 \
+  -v "$PWD/tests:/tests:ro" --entrypoint python octoconv-diagram:local \
+  -B -m unittest discover -s /tests -p test_diagram.py -v
+"""

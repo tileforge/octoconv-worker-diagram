@@ -1,0 +1,5 @@
+*
+!requirements.txt
+!schema/
+!src/
+**/__pycache__/
