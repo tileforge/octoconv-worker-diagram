@@ -2,8 +2,12 @@ import os
 import struct
 import time
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
+from octoconv_worker_diagram import convert
 from octoconv_worker_diagram.convert import (
     MAX_INPUT,
     MAX_RESULT,
@@ -68,6 +72,27 @@ class DiagramTests(unittest.TestCase):
                     lambda: False,
                 )
 
+    def test_plain_text_is_not_a_resource_or_directive(self):
+        for fmt, source in [
+            ("mmd", "graph TD; A[Profile: user]-->B[metadata: ready]"),
+            ("dot", 'digraph G { a [label="Profile: ok"]; }'),
+            (
+                "puml",
+                "@startuml\nUser -> File : open\nFile --> User : @Endpoint\n@enduml",
+            ),
+        ]:
+            with self.subTest(fmt=fmt):
+                validate_source(fmt, source)
+
+    def test_resource_schemes(self):
+        for ref in [
+            "file:///tmp/image",
+            "data:image/png;base64,AAAA",
+            "https://example.org",
+        ]:
+            with self.subTest(ref=ref), self.assertRaises(InvalidDiagram):
+                validate_source("mmd", "flowchart LR; A[" + ref + "]")
+
     def test_no_external_resources_or_includes(self):
         for fmt, source in [
             ("mmd", 'flowchart LR\n click A "https://example.org"'),
@@ -131,6 +156,44 @@ class DiagramTests(unittest.TestCase):
     os.environ.get("DIAGRAM_INTEGRATION") == "1", "requires the Linux worker image"
 )
 class EngineTests(unittest.TestCase):
+    def test_cancel_reaps_renderer(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marker = root / "renderer.pid"
+            script = root / "parser.py"
+            script.write_text(
+                "import subprocess,time\np=subprocess.Popen(['/usr/bin/sleep','60'])\n"
+                "open('renderer.pid','w').write(str(p.pid))\ntime.sleep(60)\n"
+            )
+            with (
+                patch.object(convert, "MODULE", script),
+                self.assertRaises(ConversionError),
+            ):
+                convert.run_child(
+                    root,
+                    1024,
+                    time.time() + 5,
+                    lambda: marker.exists() and marker.stat().st_size > 0,
+                )
+            pid = int(marker.read_text())
+            for _ in range(100):
+                if not Path(f"/proc/{pid}").exists():
+                    return
+                time.sleep(0.02)
+            self.fail("orphan renderer still present after cancellation")
+
+    def test_plain_labels_render(self):
+        for fmt, body in [
+            ("dot", 'digraph G { a [label="Profile: ok"]; }'),
+            ("mmd", 'graph TD; A["Profile: user"] --> B["metadata: ready"]'),
+            (
+                "puml",
+                "@startuml\nUser -> File : open\nFile --> User : @Endpoint\n@enduml",
+            ),
+        ]:
+            with self.subTest(fmt=fmt):
+                self.assertIn(b"<svg", render(fmt, "svg", body=body))
+
     def test_all_six_pairs(self):
         for fmt in SOURCES:
             with self.subTest(fmt=fmt):

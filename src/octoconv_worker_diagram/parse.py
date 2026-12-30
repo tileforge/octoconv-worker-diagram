@@ -111,14 +111,14 @@ def validate_source(source, text):
         raise InvalidDiagram()
     # No linked files, interactive markup or preprocessing in this profile.
     if re.search(
-        r"(?i)(?:https?|file|data|javascript)\s*:|<\s*(?:img|image|script|iframe|foreignObject)\b",
+        r"(?i)\b(?:https?://|file:/|data:[\w.+-]+/[\w.+-]+[;,]|javascript:)|<\s*(?:img|image|script|iframe|foreignObject)\b",
         text,
     ):
         raise InvalidDiagram()
     if source == "puml":
         if (
-            not re.fullmatch(r"(?is)@startuml\s+.*?@enduml", text)
-            or len(re.findall(r"(?i)@(?:start|end)\w+", text)) != 2
+            not re.fullmatch(r"(?is)@startuml[ \t]*\r?\n.*\n[ \t]*@enduml", text)
+            or len(re.findall(r"(?im)^[ \t]*@(?:start|end)uml\b", text)) != 2
             or re.search(r"(?im)^\s*!|\[\[|%\w+\s*\(|^\s*newpage\b", text)
         ):
             raise InvalidDiagram()

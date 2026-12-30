@@ -18,6 +18,6 @@ depends = ["build"]
 run = """
 docker run --rm --read-only --network none --cap-drop=ALL --security-opt=no-new-privileges \
   --tmpfs /tmp:rw,nosuid,nodev,noexec,size=192m -e DIAGRAM_INTEGRATION=1 \
-  -v "$PWD/tests:/tests:ro" --entrypoint python octoconv-diagram:local \
+  -v "$PWD/tests:/tests:ro" --entrypoint /usr/bin/tini octoconv-diagram:local -s -- python \
   -B -m unittest discover -s /tests -p test_diagram.py -v
 """

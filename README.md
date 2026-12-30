@@ -38,7 +38,7 @@ the scale or split complex diagrams if they exceed a limit.
 
 The container bundles renderers and fonts. No renderer downloads packages
 at runtime. The transport reuses the OctoConv Tabular protocol client.
-A separate Linux child runs each render with a private temporary directory,
+Tini reaps renderer descendants when a job is interrupted. A separate Linux child runs each render with a private temporary directory,
 Landlock, seccomp and resource limits. Only the parent sees the worker
 identity. The worker filters SVG elements and presentation attributes
 before returning SVG or rasterizing it with librsvg.
