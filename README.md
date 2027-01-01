@@ -23,9 +23,13 @@ From the root of a fresh [OctoConv Standalone](https://github.com/tileforge/octo
 ./octoconv install --profiles diagram
 ```
 
-For an existing installation, add `diagram` to `COMPOSE_PROFILES` in
-`deploy/standalone/.env`. Keep the existing profiles and settings, then run
-`docker compose up -d --build` from `deploy/standalone`.
+**Existing installation.** Changing profiles can restart Core. During a
+maintenance window, stop new submissions, [pause active roles](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#pause-for-maintenance)
+and wait for running jobs to finish. Add `diagram` to `COMPOSE_PROFILES`
+in `deploy/standalone/.env`, keeping the profiles already enabled.
+From `deploy/standalone`, run `(unset COMPOSE_PROFILES && docker compose up -d --build)`
+so the shell does not override the saved list. Check worker sessions
+and resume only the roles you paused.
 
 The `diagram` profile shares the document quota. Check
 `operations.diagram.document.pairs` in `GET /v1/formats`.
@@ -33,14 +37,17 @@ The `diagram` profile shares the document quota. Check
 ### Submit a job
 
 **Render a Mermaid flowchart.** Start in an empty directory.
-Use Bash, curl and a [client key](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
+Use Bash, curl 7.76+ and a [client key](https://github.com/tileforge/octoconv/blob/main/deploy/standalone/README.md#client-access).
 
 ```bash
 printf 'flowchart LR\n A[Order] --> B[Review] --> C[Ship]\n' > order.mmd
-API=http://127.0.0.1:8090
+# Use a trusted host. Before entering a key, check that Core owns the
+# loopback port with docker compose ps core in deploy/standalone.
+# Set API_PORT to the published port if it differs from 8090.
+API="http://127.0.0.1:${API_PORT:-8090}"
 read -rs -p 'OctoConv API key ' OCTOCONV_API_KEY
 printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs" -H @- \
+  curl -q --noproxy 127.0.0.1 -sS --fail-with-body "$API/v1/jobs" -H @- \
   -F operation=diagram -F target=svg -F file=@order.mmd
 ```
 
@@ -49,7 +56,7 @@ Enter the `job_id` from the response to [check the job](https://github.com/tilef
 ```bash
 read -r -p 'Job ID ' JOB_ID
 printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs/$JOB_ID" -H @-
+  curl -q --noproxy 127.0.0.1 -sS --fail-with-body "$API/v1/jobs/$JOB_ID" -H @-
 ```
 
 Repeat the status request while the job is `queued` or `active`. If it
@@ -74,7 +81,7 @@ file, API address and key from [Quick start](#quick-start).
 
 ```bash
 printf 'Authorization: ApiKey %s\n' "$OCTOCONV_API_KEY" |
-  curl -q --noproxy 127.0.0.1 -fsS "$API/v1/jobs" -H @- \
+  curl -q --noproxy 127.0.0.1 -sS --fail-with-body "$API/v1/jobs" -H @- \
   -F operation=diagram -F target=png -F file=@order.mmd \
   -F 'opts={"scale":2,"background":"transparent"}'
 ```
